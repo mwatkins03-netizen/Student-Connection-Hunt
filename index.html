@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Connection Hunt: prototype</title>
+<meta name="description" content="A prototype of Rory Ledbetter's Student Connection Hunt: find the people on your screen, then work out what you have in common. Invented residents only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Look: "Poster roster" layout, chosen from design-atlas/preview.html (option B),
+   in University of Mississippi colors and typefaces as used on olemiss.edu (read 2026-12-22):
+   red #CF142B, navy #142142, medium blue #006BA6, powder blue #B1DDF6, yellow #FFCD6B.
+   Headings: Termina. It is a licensed Adobe font, so it only shows if the university's
+   font kit is added to this page (one <link> in the head). Until then Archivo Expanded stands in.
+   Text: IBM Plex Sans, the same face the university site uses. */
+:root{
+  --block:#CF142B; --onblock:#ffffff; --ground:#ffffff; --ink:#142142;
+  --action:#142142; --onaction:#FFCD6B; --mark:#006BA6; --hi:#B1DDF6; --sun:#FFCD6B;
+  --display:termina,"Archivo","Arial Black",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:1.0625rem/1.45 var(--body)}
+em,i{font-style:normal}
+p{margin:0 0 .8rem}
+a{color:var(--ink);font-weight:700}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:4px solid var(--mark);outline-offset:3px}
+.block :focus-visible{outline-color:var(--sun)}
+h1:focus,[tabindex="-1"]:focus{outline:none}
+.d{font-family:var(--display);font-weight:800;font-stretch:125%;text-transform:uppercase;line-height:.98}
+
+.proto{background:var(--ink);color:var(--ground);font-size:.82rem;font-weight:600;text-align:center;padding:.35rem 1rem}
+.block{position:relative;background:var(--block);color:var(--onblock);padding:.9rem 1.25rem 1.4rem;border-radius:0 0 4.75rem 0}
+.badge{position:absolute;top:.55rem;right:.9rem;width:4.9rem;height:4.9rem;border-radius:50%;background:var(--sun);color:var(--ink);border:3px solid var(--ink);display:grid;place-content:center;text-align:center;transform:rotate(9deg);font:600 .8rem/1.1 var(--body)}
+.badge b{display:block;font:800 1.5rem/1 var(--display);font-stretch:125%}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.3rem .8rem;font-weight:700;font-size:.95rem}
+.brand{display:none}
+.nav{display:flex;gap:.15rem;margin-left:-.7rem}
+.nav button{font:700 .9rem var(--body);color:var(--onblock);background:transparent;border:2px solid transparent;border-radius:99px;padding:.35rem .7rem;min-height:2.6rem;cursor:pointer}
+.nav button[aria-current="page"]{border-color:var(--onblock)}
+.seg{display:flex;gap:4px;margin-top:.6rem}
+.badge ~ .seg{margin-right:5.6rem}
+.seg i{flex:1;height:8px;border-radius:9px;border:2px solid var(--onblock)}
+.seg i.on{background:var(--onblock)}
+.hero{margin-top:.9rem}
+.hero p{margin:0 0 .15rem;font-weight:600;font-size:1.1rem}
+h1{margin:0;font-family:var(--display);font-weight:800;font-stretch:125%;text-transform:uppercase;line-height:.95;overflow-wrap:break-word}
+h1.xl{font-size:min(29vw,9rem);line-height:.82;display:flex;align-items:baseline;gap:.08em}
+h1.xl .pre{font-size:.29em}
+h1.lg{font-size:min(9.6vw,3.4rem)}
+h1.md{font-size:min(8.2vw,2.7rem);line-height:1}
+
+.body{padding:.9rem 1.25rem .6rem}
+.sec{padding:1rem 0;border-top:3px solid var(--ink)}
+.sec:first-child{border-top:0;padding-top:0}
+h2{font:700 1.12rem/1.25 var(--body);margin:0 0 .5rem}
+h2.d{font:800 1.3rem/1.05 var(--display);font-stretch:125%;margin-bottom:.6rem}
+h3{font:700 1rem/1.3 var(--body);margin:0}
+.lede{font-size:1.15rem}
+.small{font-size:.88rem}
+.demo{border:2px dashed var(--ink);border-radius:1rem;padding:.6rem .85rem;font-size:.9rem;margin:.7rem 0}
+.demo b{display:block}
+
+.btn{font:700 1.05rem/1 var(--body);border:3px solid var(--ink);border-radius:99px;padding:.85rem 1.25rem;min-height:3rem;background:var(--action);color:var(--onaction);cursor:pointer;white-space:nowrap}
+.btn.alt{background:var(--ground);color:var(--ink)}
+.btn.sm{font-size:.92rem;padding:.6rem .95rem;min-height:2.75rem;border-width:2px}
+.link{font:700 1rem var(--body);color:var(--ink);background:none;border:0;padding:.5rem 0;min-height:2.75rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.push{margin-left:auto}
+
+/* roster */
+ol.roster{list-style:none;margin:0;padding:0}
+ol.roster li{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:3px solid var(--ink)}
+ol.roster li:last-child{border-bottom:0}
+.roster .n{font-size:1.15rem;color:var(--mark);width:1.2rem;flex:none}
+.roster .name{font-size:min(7.6vw,2rem);flex:1;overflow-wrap:anywhere}
+.found{display:flex;align-items:center;gap:.45rem;font-weight:600;font-size:.88rem;cursor:pointer}
+.found input,.tick{appearance:none;-webkit-appearance:none;width:2.2rem;height:2.2rem;margin:0;border:3px solid var(--ink);border-radius:.65rem;background:var(--ground);display:grid;place-items:center;cursor:pointer;flex:none}
+.found input:checked,.tick:checked{background:var(--mark)}
+.found input:checked::after,.tick:checked::after{content:"";width:.9rem;height:.5rem;border-left:4px solid var(--ground);border-bottom:4px solid var(--ground);transform:rotate(-45deg) translateY(-2px)}
+.hintbox{background:var(--hi);border:3px solid var(--ink);border-radius:1rem;padding:.7rem .9rem;margin:0 0 .9rem}
+.hintbox p{margin:0 0 .4rem}.hintbox p:last-child{margin:0}
+ul.ans{list-style:none;margin:.7rem 0 0;padding:0}
+ul.ans li{display:flex;gap:.7rem;padding:.45rem 0;border-top:2px solid var(--ink)}
+ul.ans li b{flex:0 0 6.2rem;overflow-wrap:anywhere}
+ul.talk{margin:.2rem 0 0;padding-left:1.2rem}
+ul.talk li{margin:.3rem 0}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;display:flex;gap:.8rem;align-items:baseline;padding:.4rem 0}
+ol.steps li::before{content:counter(s);font:800 1.25rem/1 var(--display);font-stretch:125%;color:var(--mark);width:1.1rem;flex:none}
+
+/* dock */
+.dock{position:sticky;bottom:0;background:var(--ground);border-top:3px solid var(--ink);padding:.75rem 1.25rem .9rem;z-index:2}
+.dock label.lab{margin-top:0}
+.line{display:flex;gap:.5rem}
+.line input{flex:1;min-width:0;border-radius:99px!important}
+.under{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+.fb{display:flex;gap:.6rem;align-items:flex-start;margin-top:.6rem;font-weight:600}
+.fb svg{flex:none}
+.err{font-weight:700;border-left:8px solid var(--ink);padding:.3rem .7rem;margin:.2rem 0 .7rem;background:var(--sun)}
+
+/* forms */
+fieldset{border:0;padding:0;margin:0 0 1.4rem;min-width:0}
+legend{font-weight:700;font-size:1.08rem;padding:0;margin-bottom:.15rem}
+.qn{font:800 1.05rem/1 var(--display);font-stretch:125%;color:var(--mark);margin-right:.2rem}
+.help{font-size:.88rem;margin:0 0 .45rem}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;gap:.4rem;min-height:2.75rem;padding:.4rem .9rem;border:2px solid var(--ink);border-radius:99px;background:var(--ground);font-weight:600;font-size:.97rem}
+.chip input:checked + span{background:var(--ink);color:var(--ground)}
+.chip input:checked + span::before{content:"";width:.85rem;height:.45rem;border-left:3px solid var(--hi);border-bottom:3px solid var(--hi);transform:rotate(-45deg) translateY(-2px)}
+.chip input:focus-visible + span{outline:4px solid var(--block);outline-offset:2px}
+input[type=text],textarea,select{font:400 1.0625rem var(--body);color:var(--ink);width:100%;border:3px solid var(--ink);border-radius:1rem;padding:.65rem 1rem;background:var(--ground);min-height:3rem}
+label.lab{display:block;font-weight:700;margin:.2rem 0 .35rem}
+input.nm{font:800 1.7rem/1.1 var(--display);font-stretch:125%;text-transform:uppercase;border-width:0 0 4px;border-radius:0;padding:.2rem 0}
+input.nm::placeholder{color:#5b6079;font-stretch:100%;text-transform:none;font:600 1.1rem var(--body)}
+
+/* organizer */
+.stats{display:flex;gap:1.4rem;flex-wrap:wrap;margin:.2rem 0 .9rem}
+.stat b{display:block;font:800 1.8rem/1 var(--display);font-stretch:125%}
+.stat span{font-size:.85rem;font-weight:600}
+.grp{padding:.6rem 0;border-top:2px solid var(--ink)}
+.grp p{margin:.1rem 0 0;font-size:.95rem}
+.kind{display:inline-block;font-size:.75rem;font-weight:700;border:2px solid var(--ink);border-radius:99px;padding:0 .5rem;margin-left:.3rem}
+.kind.inf{background:var(--sun)}
+.toggle{display:flex;gap:.7rem;align-items:center;padding:.4rem 0;border-top:2px solid var(--ink);cursor:pointer}
+footer{padding:1rem 1.25rem 2.2rem;font-size:.82rem;border-top:3px solid var(--ink);margin-top:.4rem}
+footer p{margin:0 0 .5rem}
+
+@media (min-width:860px){
+  .page{display:grid;grid-template-columns:44% minmax(0,1fr);align-items:start}
+  .brand{display:inline;font-weight:600}
+  .nav{margin-left:0}
+  .block{position:sticky;top:0;min-height:calc(100vh - 1.9rem);display:flex;flex-direction:column;padding:1.6rem 2.4rem 2.4rem;border-radius:0 0 7.5rem 0}
+  .hero{margin-top:auto}
+  .hero p{font-size:1.4rem}
+  h1.xl{font-size:min(17vw,15rem);display:block} h1.xl .pre{display:block;font-size:.26em;margin-bottom:.15em} h1.lg{font-size:min(5vw,4.6rem)} h1.md{font-size:min(3.9vw,3.4rem)}
+  .badge{top:auto;bottom:2.2rem;right:2.4rem;width:7rem;height:7rem;font-size:1rem}.badge b{font-size:2.2rem}
+  .right{max-width:46rem}
+  .body{padding:2rem 2.4rem .6rem}
+  .dock{position:static;padding:1rem 2.4rem 1.4rem}
+  footer{padding:1rem 2.4rem 2.4rem}
+  .roster .name{font-size:2.5rem}
+}
+@media print{ .proto,.nav,.dock,footer,.noprint{display:none!important} .block{border-radius:0;background:#fff;color:#000;position:static;min-height:0} .page{display:block} }
+</style>
+</head>
+<body>
+<div class="proto">Connection Hunt: a prototype with invented residents</div>
+<main id="main"></main>
+
+<script id="engine">
+/* ============================================================
+   ENGINE: questions, connections, invented residents, matching.
+   No DOM in this block, so it can be tested on its own.
+   EDIT HERE: change wording, answer choices, and connections.
+   Answer choice format:  "Label|tag,tag|alias,alias"
+     tag "-"  = never use this choice as a same-answer connection
+     tag "~"  = picking this choice clears the others (None, etc.)
+   ============================================================ */
+var QUESTIONS = [
+ {id:'music', short:'Music genres', ask:'Which genres of music do you prefer to listen to?', kind:'multi', max:3,
+  exact:'You all listen to {x}', keepCase:true, near:['music','genre','listen','song','playlist'],
+  hint:'It is about the music you listen to.',
+  talk:['What song have you played the most this month?','What was your first concert, or which one would you pick?','Which artist would you defend no matter what?'],
+  opts:['Pop','Hip-hop or rap||hip hop,hiphop,rap','Country','Rock','R&B or soul||r b,rnb,r and b,soul','Indie or alternative||indie,alternative,alt','EDM or dance||edm,dance,electronic','Jazz','Classical','Gospel or worship||gospel,worship','Latin','K-pop||k pop,kpop','Musical theatre||musical,musicals,theatre,theater,broadway,show tunes','Metal','Folk or bluegrass||folk,bluegrass']},
+ {id:'bands', short:'Favorite bands or singers', ask:'Which bands or singers do you enjoy listening to the most?', kind:'text',
+  pool:['Taylor Swift','Zach Bryan','SZA','Tyler, the Creator','Noah Kahan','Beyoncé','Morgan Wallen','Olivia Rodrigo','Kendrick Lamar','Fleetwood Mac','Bad Bunny','Hozier','Chappell Roan','The Beatles','Luke Combs','Billie Eilish']},
+ {id:'screen', short:'Movie and TV genres', ask:'Which genres of movies or TV do you prefer to watch?', kind:'multi', max:3,
+  exact:'You all watch {x}', near:['movie','tv','show','watch','genre','film','television'],
+  hint:'It is about what you watch.',
+  talk:['What is your comfort rewatch?','Which show did you give up on, and why?','What should everyone in this group watch next?'],
+  opts:['Comedy||comedy,comedies,funny','Horror|edge|horror,scary movie','Sci-fi|otherworld|sci fi,scifi,science fiction','Fantasy|otherworld','Romance||romance,rom com,romcom,romantic','Action','Documentary|real|documentary,documentaries','True crime|edge,real','Animation||animation,animated,cartoon','Drama','Reality TV|real|reality tv,reality show','Mystery or thriller|edge|mystery,mysteries,thriller','Anime|otherworld','Sports||sports,sport']},
+ {id:'actors', short:'Favorite actors', ask:'Who are your favorite actors?', kind:'text',
+  pool:['Zendaya','Pedro Pascal','Florence Pugh','Denzel Washington','Timothée Chalamet','Viola Davis','Ryan Gosling','Ayo Edebiri','Tom Hanks','Jenna Ortega','Keanu Reeves','Quinta Brunson']},
+ {id:'books', short:'Book genres', ask:'Which genres of books do you prefer to read or listen to?', kind:'multi', max:3,
+  exact:'You all read {x}', near:['book','read','reading','genre','author','novel'],
+  hint:'It is about what you read.',
+  talk:['What book would you make everyone read?','Paper, screen, or audiobook?','What did you last read that was not for a class?'],
+  opts:['Fantasy','Sci-fi||sci fi,scifi,science fiction','Romance','Mystery||mystery,mysteries','Horror','Biography or memoir|truebooks|biography,biographies,memoir','History|truebooks','Self-help|truebooks|self help','Graphic novels or manga||graphic novel,manga,comic','Poetry||poetry,poem','Classics||classic','Not much of a reader|-,~']},
+ {id:'authors', short:'Favorite authors', ask:'Who are your favorite authors?', kind:'text',
+  pool:['Rick Riordan','Colleen Hoover','Stephen King','Toni Morrison','Suzanne Collins','Sarah J. Maas','John Green','Jesmyn Ward','Brandon Sanderson','Agatha Christie','William Faulkner','Angie Thomas']},
+ {id:'candy', short:'Favorite candies', ask:'Which candies are your favorite to eat?', kind:'multi', max:2,
+  near:['candy','candies','sweet','snack','treat'],
+  hint:'It is about your favorite candy.',
+  talk:['What candy do you trade away first?','Movie theater order: what are you getting?','Which candy is overrated?'],
+  opts:["Reese's|choc","Snickers|choc","M&M's|choc","Kit Kat|choc","Twix|choc","Skittles|fruity","Starburst|fruity","Sour Patch Kids|fruity,sour","Gummy bears|fruity","Warheads|sour","Jolly Ranchers|fruity"]},
+ {id:'dessert', short:'Cake, cookie, brownie, or pie', ask:'Choose one: cake, cookie, brownie, or pie.', kind:'single',
+  exact:'You all picked {x}', near:['dessert','sweet','bake','baked'],
+  hint:'It is about dessert.',
+  talk:['What is the best version of it you have ever had?','Who in your family makes it best?','Homemade or store bought?'],
+  opts:['Cake','Cookie','Brownie','Pie']},
+ {id:'food', short:'Taco, burger, pizza, or chicken teriyaki', ask:'Choose one: taco, burger, pizza, or chicken teriyaki.', kind:'single',
+  exact:'You all picked {x}', near:['food','dinner','meal','eat','lunch'],
+  hint:'It is about what you would order for dinner.',
+  talk:['Where is the best one you have had?','What is your exact order?','What would you add to the list of four?'],
+  opts:['Taco','Burger','Pizza','Chicken teriyaki||chicken teriyaki,teriyaki']},
+ {id:'acted', short:'Acted on stage', ask:'Have you ever acted on stage before?', kind:'single',
+  near:['perform','performance','audience'],
+  hint:'It is about something you have done in front of an audience.',
+  talk:['What was the role?','What went wrong on stage that the audience never noticed?','Would you do it again?'],
+  opts:['Yes|acted|-','No|-']},
+ {id:'sung', short:'Sung in a group', ask:'Have you ever sung in a group before?', kind:'single',
+  near:['perform','performance','music','audience'],
+  hint:'It is about something you have done with your voice.',
+  talk:['What part did you sing?','What song do you still know every word of?','Where was the biggest place you performed?'],
+  opts:['Yes|sung|-','No|-']},
+ {id:'fandom', short:'Marvel, Harry Potter, Star Wars, or Barbie', ask:'Choose one: Marvel, Harry Potter, Star Wars, or Barbie.', kind:'single',
+  exact:'You all picked {x}', keepCase:true, near:['fandom','franchise','fan','movie','series'],
+  hint:'It is about the one you picked out of four big franchises.',
+  talk:['Which movie in it is the best one?','Which character are you most like?','What is your unpopular opinion about it?'],
+  opts:['Marvel','Harry Potter','Star Wars','Barbie']},
+ {id:'job', short:'Future job', ask:'What do you want to do as a job in the future?', kind:'single',
+  near:['job','career','work','major','future'],
+  hint:'It is about the jobs you want.',
+  talk:['When did you first want that job?','What would you do if money did not matter?','What class are you most looking forward to?'],
+  opts:['Doctor|health','Nurse|health','Physical therapist|health','Pharmacist|health','Dentist|health','Veterinarian|health','Teacher|teach','Professor|teach','School counselor|teach','Coach|teach','Engineer|stem','Software developer|stem','Scientist|stem','Actor|arts','Musician|arts','Filmmaker|arts','Writer|arts','Graphic designer|arts','Accountant|biz','Entrepreneur|biz','Marketing manager|biz','Financial advisor|biz','Lawyer','Journalist','Not sure yet|notsure']},
+ {id:'teleport', short:'Teleport anywhere', ask:'If you could teleport to anywhere in the world right now, where would you go?', kind:'single',
+  near:['teleport','travel','place','trip','vacation','world','go'],
+  hint:'It is about where you would teleport.',
+  talk:['What is the first thing you would do there?','Who would you bring?','Where is the farthest you have been from home?'],
+  opts:['Tokyo|city','Paris|city,europe','London|city,europe','Rome|city,europe','New York City|city','Hawaii|beach','The Maldives|beach','Bali|beach','The Bahamas|beach','The Swiss Alps|cold,europe','Iceland|cold,europe','Patagonia|cold','Alaska|cold','Back home']},
+ {id:'world', short:'Fictional world to live in', ask:'What television show, movie, or fictional world would you want to live in?', kind:'single',
+  near:['show','movie','fiction','fictional','world','live','story'],
+  hint:'It is about the fictional world you would live in.',
+  talk:['What job would you have there?','How long would you last?','Which character would be your roommate?'],
+  opts:['Hogwarts|magic','Middle-earth|magic','Narnia|magic','The Star Wars galaxy|space','Star Trek|space','Pandora|space','The Pokémon world|cartoon','Bikini Bottom|cartoon','Springfield|cartoon','Stars Hollow|town','Pawnee|town','Dunder Mifflin|town']},
+ {id:'animal', short:'Animal to transform into', ask:'If you could transform into an animal, which animal would you choose?', kind:'single',
+  near:['animal','creature','transform'],
+  hint:'It is about the animals you would turn into.',
+  talk:['What is the first thing you would do as that animal?','What would be the worst part?','Which animal would your roommate be?'],
+  opts:['Eagle|flies','Hawk|flies','Owl|flies','Dolphin|swims','Shark|swims','Sea turtle|swims','Otter|swims','Wolf|dogs','Fox|dogs','Dog|dogs','Lion|cats','Tiger|cats','Cheetah|cats','House cat|cats','Bear','Elephant','Horse']},
+ {id:'talent', short:'Hidden talent', ask:"What is a talent you have that most people don't know?", kind:'text',
+  pool:['Juggling','Solving a Rubik\'s cube in under a minute','Whistling with two fingers','Wiggling my ears','Card tricks','Baking sourdough','Doing impressions','Parallel parking on the first try','Naming every state capital','Braiding hair fast','Fixing bikes','Speed typing']},
+ {id:'power', short:'Super power', ask:'If you could choose one super power to have, what would it be?', kind:'single',
+  near:['power','superpower','super','hero'],
+  hint:'It is about the super powers you chose.',
+  talk:['What is the first thing you would do with it?','Would you tell anyone?','What is the catch you would accept to have it?'],
+  opts:['Flying|move','Teleportation|move','Super speed|move','Invisibility|sneaky','Mind reading|sneaky','Shape-shifting|sneaky','Time travel|time','Stopping time|time','Seeing the future|time','Healing','Super strength','Talking to animals']},
+ {id:'sports', short:'Sports', ask:'Which sports have you played or like to play?', kind:'multi', max:3,
+  exact:'You have all played {x}', near:['sport','team','play','athlete','athletic','game'],
+  hint:'It is about the sports you play.',
+  talk:['What position did you play?','What is your best sports memory?','Which intramural team should this group start?'],
+  opts:['Soccer','Basketball','Football','Baseball or softball||baseball,softball','Volleyball','Tennis|racket','Pickleball|racket','Badminton|racket','Golf','Swimming|clock|swimming,swim,swam','Track or cross country|clock|track,cross country,running','Cheer or dance||cheer,cheerleading,dance','Wrestling','Not a sports person|nosport,-,~']},
+ {id:'hobby', short:'Hobbies', ask:'What hobbies do you like to do?', kind:'multi', max:3,
+  exact:'You all enjoy {x}', near:['hobby','hobbies','free time','fun','weekend'],
+  hint:'It is about your hobbies.',
+  talk:['How did you get into it?','What is the last thing you made, caught, or finished?','What hobby do you want to pick up this year?'],
+  opts:['Gaming||gaming,video game,games','Reading||reading,read,books','Thrifting||thrifting,thrift','Playing music||playing music,music','Hiking|outdoors|-','Fishing|outdoors|-','Hunting|outdoors|-','Camping|outdoors|-','Painting or drawing|makeart|-','Photography|makeart|-','Crafting or knitting|makeart|-','Creative writing|makeart|-','Cooking|kitchen|-','Baking|kitchen|-','Working out|fit|-','Yoga|fit|-','Running|fit|-']},
+ {id:'learn', short:'Skill to learn', ask:"What's a skill you would really like to learn how to do?", kind:'single',
+  near:['learn','skill','lesson','class'],
+  hint:'It is about the skill you want to learn.',
+  talk:['What has stopped you so far?','Who would you want to teach you?','What would you do with it once you learned it?'],
+  opts:['A new language|lang','Sign language|lang','Guitar|music2','Piano|music2','Singing|music2','DJing|music2','Surfing|board','Skateboarding|board','Snowboarding|board','Sewing|hands','Woodworking|hands','Car repair|hands','Cooking|food2','Baking|food2','Coding','Dancing']},
+ {id:'pets', short:'Pets', ask:'Which types of pets do you have or have you had?', kind:'multi', max:4,
+  exact:'You have all had a {x}', near:['pet','pets','animal'],
+  hint:'It is about your pets.',
+  talk:['What was its name?','What is the worst thing it ever destroyed?','What pet do you want after college?'],
+  opts:['Dog','Cat','Fish','Bird','Horse','Hamster or guinea pig|small|-','Rabbit|small|-','Snake|reptile|-','Lizard|reptile|-','Turtle|reptile|-','None|nopet,-,~']},
+ {id:'holiday', short:'Favorite holiday', ask:'What is your favorite holiday?', kind:'single',
+  near:['holiday','celebrate','season'], sensitive:true,
+  hint:'It is about your favorite holidays.',
+  talk:['What is your family tradition for it?','What is the best food that goes with it?','What would you change about how you celebrate?'],
+  opts:['Halloween|fall','Thanksgiving|fall','Fourth of July',"New Year's",'My birthday','Christmas','Hanukkah','Easter','Eid','Diwali','Lunar New Year']},
+ {id:'instr', short:'Musical instruments', ask:'What musical instruments do you play or dabble in learning?', kind:'multi', max:3,
+  near:['instrument','music','band','play','orchestra'],
+  hint:'It is about the instruments you play.',
+  talk:['How old were you when you started?','What is the hardest piece you ever learned?','Would you play together at an open mic?'],
+  opts:['Trumpet|brass','Trombone|brass','Tuba|brass','French horn|brass','Flute|woodwind','Clarinet|woodwind','Saxophone|woodwind','Oboe|woodwind','Violin|strings','Cello|strings','Guitar|strings','Bass|strings','Ukulele|strings','Piano|keys','Keyboard|keys','Drums','None|~']},
+ {id:'word', short:'One word friends use', ask:"What's one word that your friends would use to describe you?", kind:'text',
+  pool:['Loyal','Funny','Chill','Curious','Loud','Kind','Driven','Goofy','Thoughtful','Bold','Calm','Dependable']}
+];
+
+/* Inferred connections: the answer is a category, not a matching word. */
+var LINKS = {
+ edge:{q:'screen', say:'You all like stories that keep you on edge', ok:['scary','suspense','suspenseful','tense','dark','creepy','thrill','thrilling','on edge','fear','spooky']},
+ otherworld:{q:'screen', say:'You all like stories set in made-up worlds', ok:['other world','made up','imaginary','unreal','worlds','escape','escapism','fantasy world','invented']},
+ real:{q:'screen', say:'You all watch things about real people', ok:['real','true','nonfiction','non fiction','reality','real life','actually happened']},
+ truebooks:{q:'books', say:'You all read nonfiction', ok:['nonfiction','non fiction','real','true','facts','real life']},
+ choc:{q:'candy', say:'You all go for chocolate', ok:['chocolate','chocolatey','chocolaty']},
+ fruity:{q:'candy', say:'You all go for fruity candy', ok:['fruit','fruity','chewy']},
+ sour:{q:'candy', say:'You all go for sour candy', ok:['sour']},
+ acted:{q:'acted', say:'You have all acted on stage', ok:['act','acted','acting','stage','theatre','theater','play','drama','actor']},
+ sung:{q:'sung', say:'You have all sung in a group', ok:['sing','sang','sung','singing','singer','choir','chorus','chorale','vocal']},
+ health:{q:'job', say:'You all want to work in health care', ok:['health','healthcare','health care','medical','medicine','patient','healing']},
+ teach:{q:'job', say:'You all want to work in education', ok:['teach','teaching','education','school','student','kid','educator']},
+ stem:{q:'job', say:'You all want jobs in science and technology', ok:['stem','science','technology','tech','technical']},
+ arts:{q:'job', say:'You all want creative careers', ok:['art','creative','entertainment','artist','perform','performing','performer']},
+ biz:{q:'job', say:'You all want to work in business', ok:['business','money','finance','commerce','corporate']},
+ notsure:{q:'job', say:'None of you has picked a career yet', ok:['not sure','undecided','unsure','dont know','no idea','do not know','havent decided','not decided']},
+ beach:{q:'teleport', say:'You would all teleport to a beach', ok:['beach','island','tropical','ocean','sand','warm']},
+ city:{q:'teleport', say:'You would all teleport to a big city', ok:['city','cities','urban']},
+ europe:{q:'teleport', say:'You would all teleport to Europe', ok:['europe','european']},
+ cold:{q:'teleport', say:'You would all teleport somewhere cold and wild', ok:['mountain','snow','cold','ice','nature','wilderness','wild']},
+ magic:{q:'world', say:'You would all live in a world with magic', ok:['magic','magical','wizard','fantasy','spell']},
+ space:{q:'world', say:'You would all live in outer space', ok:['space','galaxy','planet','sci fi','scifi','science fiction']},
+ cartoon:{q:'world', say:'You would all live in a cartoon', ok:['cartoon','animated','animation']},
+ town:{q:'world', say:'You would all live in a cozy TV town', ok:['town','cozy','sitcom','everyday','ordinary','normal','comedy']},
+ flies:{q:'animal', say:'You would all turn into something that flies', ok:['fly','flies','flying','bird','wing','air','sky']},
+ swims:{q:'animal', say:'You would all turn into something that lives in water', ok:['ocean','sea','water','swim','swimming','marine','aquatic']},
+ dogs:{q:'animal', say:'You would all turn into a member of the dog family', ok:['dog','canine','pack']},
+ cats:{q:'animal', say:'You would all turn into a cat', ok:['cat','feline']},
+ move:{q:'power', say:'You all chose a power for getting places fast', ok:['fast','speed','travel','move','moving','movement','getting around','get around','go anywhere','places','transportation']},
+ time:{q:'power', say:'You all chose a power over time', ok:['time']},
+ sneaky:{q:'power', say:'You all chose a power for finding out secrets', ok:['secret','sneak','sneaky','spy','spying','hidden','stealth','unnoticed']},
+ racket:{q:'sports', say:'You all play racket sports', ok:['racket','racquet','paddle','net']},
+ clock:{q:'sports', say:'You all race against the clock', ok:['race','racing','clock','time','timed','fastest','speed']},
+ nosport:{q:'sports', say:'None of you is a sports person', ok:['no sports','not sports','dont play','do not play','not a sports','not athletic','not into sports','none of us']},
+ outdoors:{q:'hobby', say:'Your hobbies all happen outdoors', ok:['outdoor','outdoors','outside','nature','wild']},
+ makeart:{q:'hobby', say:'You all make art', ok:['art','artist','artistic','creative','create','make','making','craft']},
+ kitchen:{q:'hobby', say:'Your hobbies all happen in the kitchen', ok:['cook','cooking','bake','baking','kitchen','food']},
+ fit:{q:'hobby', say:'Your hobbies all keep you moving', ok:['exercise','fitness','gym','workout','work out','active','moving','training']},
+ lang:{q:'learn', say:'You all want to learn a new way to communicate', ok:['language','communicate','communication','speak','talk']},
+ music2:{q:'learn', say:'You all want to learn to make music', ok:['music','instrument','musical']},
+ board:{q:'learn', say:'You all want to learn to ride a board', ok:['board','ride','riding','balance']},
+ hands:{q:'learn', say:'You all want to learn to make or fix things by hand', ok:['hand','build','fix','make','repair','tool','handy','diy']},
+ food2:{q:'learn', say:'You all want to learn your way around a kitchen', ok:['cook','cooking','bake','baking','kitchen','food']},
+ reptile:{q:'pets', say:'You have all had a reptile', ok:['reptile','scaly','scales','cold blooded']},
+ small:{q:'pets', say:'You have all had a small furry pet', ok:['small','furry','rodent','pocket','cage','little']},
+ nopet:{q:'pets', say:'None of you has had a pet', ok:['no pet','no pets','never had','none','without pets','petless']},
+ fall:{q:'holiday', say:'Your favorite holidays are in the fall', ok:['fall','autumn','october','november']},
+ brass:{q:'instr', say:'You all play brass instruments', ok:['brass']},
+ woodwind:{q:'instr', say:'You all play woodwinds', ok:['woodwind','wind instrument','reed']},
+ strings:{q:'instr', say:'You all play string instruments', ok:['string','stringed']},
+ keys:{q:'instr', say:'You all play a keyboard instrument', ok:['piano','keyboard','keys']}
+};
+
+var FIRST = ['Amara','Beckett','Camila','Darius','Elena','Finn','Gia','Hassan','Imani','Jonah','Keiko','Luca','Mateo','Nadia','Omar','Priya','Quinn','Rosa','Silas','Talia','Uma','Victor','Willa','Xavier','Yara','Zeke','Asher','Bianca','Cole','Dalia','Emeka','Freya','Gabe','Hana','Idris','Jada','Kai','Leila','Miles','Noor','Otis','Paloma','Reid','Sana','Theo','Violet','Wes','Ximena','Yusuf','Zora','Andre','Bea','Cyrus','Dev','Esme','Felix','Greta','Hugo','Ines','Jules'];
+var LASTI = 'ABCDEFGHJKLMNPRSTVW'.split('');
+
+function norm(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/['\u2019]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+function rngFrom(seed){ var a=seed>>>0; return function(){ a=(a+0x6D2B79F5)>>>0; var t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function shuffle(arr,rng){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(rng()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+
+/* Parse the answer choices and build the same-answer connections. */
+var QBY = {};
+(function(){
+  QUESTIONS.forEach(function(q,i){
+    q.n=i+1; QBY[q.id]=q;
+    if(!q.opts) return;
+    q.o = q.opts.map(function(s){
+      var p=s.split('|'), tags=(p[1]||'').split(',').filter(Boolean), alias=(p[2]||'').split(',').filter(Boolean);
+      var o={label:p[0], tags:tags.filter(function(t){return t!=='-'&&t!=='~';}), only:tags.indexOf('~')>=0, noExact:tags.indexOf('-')>=0||alias.indexOf('-')>=0};
+      if(q.exact && !o.noExact){
+        var id=q.id+'='+o.label;
+        var shown=q.keepCase?o.label:o.label.charAt(0).toLowerCase()+o.label.slice(1);
+        LINKS[id]={q:q.id, say:q.exact.replace('{x}',shown), ok:alias.length?alias:[o.label], exact:true};
+        o.tags.push(id);
+      }
+      return o;
+    });
+  });
+  Object.keys(LINKS).forEach(function(k){ var L=LINKS[k]; L.id=k; L.ok=L.ok.map(norm); });
+  QUESTIONS.forEach(function(q){ if(q.near) q.near=q.near.map(norm); });
+})();
+
+function optOf(q,label){ for(var i=0;i<q.o.length;i++) if(q.o[i].label===label) return q.o[i]; return null; }
+function tagsOf(answers){
+  var set={};
+  QUESTIONS.forEach(function(q){
+    if(!q.o) return;
+    (answers[q.id]||[]).forEach(function(label){ var o=optOf(q,label); if(o) o.tags.forEach(function(t){ set[t]=1; }); });
+  });
+  return set;
+}
+function randomAnswers(rng){
+  var a={};
+  QUESTIONS.forEach(function(q){
+    if(q.kind==='text'){ a[q.id]=q.pool[Math.floor(rng()*q.pool.length)]; return; }
+    var only=q.o.filter(function(o){return o.only;}), rest=q.o.filter(function(o){return !o.only;});
+    if(only.length && rng()<0.22){ a[q.id]=[only[0].label]; return; }
+    if(q.kind==='single'){ var all=q.o.filter(function(o){return !o.only;}); a[q.id]=[all[Math.floor(rng()*all.length)].label]; return; }
+    var n=1+Math.floor(rng()*Math.min(q.max,3)); a[q.id]=shuffle(rest,rng).slice(0,n).map(function(o){return o.label;});
+  });
+  return a;
+}
+function makeResidents(seed,count){
+  var rng=rngFrom(seed), names=[], out=[];
+  FIRST.forEach(function(f){ LASTI.forEach(function(l){ names.push(f+' '+l+'.'); }); });
+  names=shuffle(names,rng);
+  var used={};
+  for(var i=1;i<count;i++){
+    var nm; do{ nm=names.pop(); }while(used[nm.split(' ')[0]] && names.length>count); used[nm.split(' ')[0]]=1;
+    var ans=randomAnswers(rng);
+    out.push({id:i,name:nm,answers:ans,tags:tagsOf(ans)});
+  }
+  return out;
+}
+
+/* History from earlier rounds: who has met whom, which questions each person has used. */
+function historyOf(rounds){
+  var met={}, usedQ={};
+  rounds.forEach(function(r){ r.groups.forEach(function(g){
+    g.ids.forEach(function(a){
+      met[a]=met[a]||{}; usedQ[a]=usedQ[a]||{}; usedQ[a][LINKS[g.tag].q]=1;
+      g.ids.forEach(function(b){ if(a!==b) met[a][b]=1; });
+    });
+  }); });
+  return {met:met,usedQ:usedQ};
+}
+
+/* Build one round for everyone. people[0] is the player. off = question ids the organizer turned off. */
+function buildRound(people,rounds,seed,off){
+  var rng=rngFrom(seed), h=historyOf(rounds), byId={}, free={}, groups=[];
+  off=off||{};
+  people.forEach(function(p){ byId[p.id]=p; free[p.id]=1; });
+  function metAny(id,ids){ var m=h.met[id]||{}; for(var i=0;i<ids.length;i++) if(m[ids[i]]) return true; return false; }
+  function usable(tag,id,strict){ var L=LINKS[tag]; if(off[L.q]) return false; if(!byId[id].tags[tag]) return false; if(strict && h.usedQ[id] && h.usedQ[id][L.q]) return false; return true; }
+  function take(pool,size){
+    while(pool.length>=3){
+      var g=[pool[0]];
+      for(var i=1;i<pool.length && g.length<size;i++) if(!metAny(pool[i],g)) g.push(pool[i]);
+      if(g.length>=3){ g.forEach(function(id){ pool.splice(pool.indexOf(id),1); }); return g; }
+      pool.shift();
+    }
+    return null;
+  }
+  function sizeFor(n){ return n<=5?n:(n===6?3:4); }
+  function add(ids,tag){ ids.forEach(function(id){ delete free[id]; }); groups.push({ids:ids,tag:tag}); }
+  var allTags=Object.keys(LINKS);
+
+  /* 1. The player's group first, so the player is never left out. Inferred connections are preferred. */
+  var me=people[0];
+  [true,false].some(function(strict){
+    var cands=shuffle(allTags.filter(function(t){ return usable(t,me.id,strict); }),rng)
+      .sort(function(a,b){ return (LINKS[a].exact?1:0)-(LINKS[b].exact?1:0); });
+    return cands.some(function(t){
+      var pool=shuffle(people.filter(function(p){ return p.id!==me.id && usable(t,p.id,strict) && !metAny(p.id,[me.id]); }).map(function(p){return p.id;}),rng);
+      if(pool.length<3) return false;
+      var g=take([me.id].concat(pool), pool.length>=4 && rng()<0.5 ? 5 : 4);
+      if(!g || g[0]!==me.id) return false;
+      add(g,t); return true;
+    });
+  });
+
+  /* 2. Everyone else: rarer connections first, inferred nudged ahead of same-answer ones. */
+  [true,false].forEach(function(strict){
+    var order=allTags.map(function(t){ return {t:t,k:rng()-(LINKS[t].exact?0:0.35)}; }).sort(function(a,b){return a.k-b.k;});
+    order.forEach(function(o){
+      var pool=shuffle(Object.keys(free).map(Number).filter(function(id){ return usable(o.t,id,strict); }),rng);
+      var made=0;
+      while(pool.length>=3 && made<3){ var g=take(pool,sizeFor(pool.length)); if(!g) break; add(g,o.t); made++; }
+    });
+    /* leftovers join a group that fits them */
+    Object.keys(free).map(Number).forEach(function(id){
+      for(var i=0;i<groups.length;i++){
+        var g=groups[i];
+        if(g.ids.length<5 && usable(g.tag,id,strict) && !metAny(id,g.ids)){ g.ids.push(id); delete free[id]; return; }
+      }
+    });
+  });
+  var spots=shuffle(groups.map(function(_,i){return i+1;}),rng);
+  groups.forEach(function(g,i){ g.spot=spots[i]; });
+  return {groups:groups, unmatched:Object.keys(free).map(Number)};
+}
+
+/* Judge a guess. In the full build an AI check (Jev) could judge near misses; here it is a word list. */
+function hasPhrase(g,k){ return (' '+g+' ').indexOf(' '+k+' ')>=0 || (' '+g+' ').indexOf(' '+k+'s ')>=0 || (' '+g+' ').indexOf(' '+k+'es ')>=0; }
+function judge(guess,tag){
+  var g=norm(guess), L=LINKS[tag], q=QBY[L.q];
+  if(!g) return 'empty';
+  if(L.ok.some(function(k){ return hasPhrase(g,k); })) return 'yes';
+  if((q.near||[]).some(function(k){ return hasPhrase(g,k); })) return 'warm';
+  if(q.o.some(function(o){ return hasPhrase(g,norm(o.label)); })) return 'warm';
+  return 'no';
+}
+if(typeof module!=='undefined') module.exports={QUESTIONS:QUESTIONS,LINKS:LINKS,QBY:QBY,makeResidents:makeResidents,randomAnswers:randomAnswers,tagsOf:tagsOf,buildRound:buildRound,judge:judge,rngFrom:rngFrom,historyOf:historyOf};
+</script>
+
+<script id="app">
+(function(){
+'use strict';
+var KEY='connection-hunt.v1', COUNT=120, PAGE=5;
+var S, people, view='play', flash=null;
+var NUM=['zero','one','two','three','four','five','six'];
+
+function fresh(){ return {v:1, seed:Math.floor(Math.random()*1e9), name:'', answers:{}, stage:'welcome', page:0, total:6, rounds:[], play:[], off:{holiday:true}, debrief:{}, wipe:false}; }
+function load(){ try{ var d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.v===1){ var f=fresh(); for(var k in f) if(!(k in d)) d[k]=f[k]; return d; } }catch(e){} return fresh(); }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function build(){ var me={id:0,name:S.name||'You',answers:S.answers,tags:tagsOf(S.answers)}; people=[me].concat(makeResidents(S.seed,COUNT)); }
+function who(id){ return people[id]; }
+function offMap(){ var o={}; for(var k in S.off) if(S.off[k]) o[k]=1; return o; }
+function curRound(){ return S.rounds[S.rounds.length-1]; }
+function myGroup(r){ return S.rounds[r].groups.filter(function(g){ return g.ids.indexOf(0)>=0; })[0]; }
+function curPlay(){ return S.play[S.play.length-1]; }
+function answerText(p,q){ var a=p.answers[q.id]; if(q.kind==='text') return a||'(left blank)'; return (a&&a.length)?a.join(', '):'(no answer)'; }
+function seg(done,total){ var h='<div class="seg" aria-hidden="true">'; for(var i=0;i<total;i++) h+='<i class="'+(i<done?'on':'')+'"></i>'; return h+'</div>'; }
+
+var ICON={
+  no:'<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#142142" stroke-width="3"/><path d="M8.5 8.5l9 9M17.5 8.5l-9 9" stroke="#142142" stroke-width="3.2" stroke-linecap="round"/></svg>',
+  warm:'<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#142142" stroke-width="3"><circle cx="13" cy="13" r="11"/><circle cx="13" cy="13" r="5"/></svg>'
+};
+
+/* ---------- Play screens. Each returns {lead, big, size, seg, body, dock}. ---------- */
+function vWelcome(){
+  return {lead:'A hunt where the prize is people', big:'Find your people. Figure out why.', size:'lg',
+  body:'<div class="sec"><p class="lede">The app picks a few residents for you to find. You have something in common. It will not tell you what.</p>'+
+    '<label class="lab" for="nm">The name you want people to call you</label><input class="nm" id="nm" type="text" maxlength="24" autocomplete="off" placeholder="Write it here" value="'+esc(S.name)+'">'+
+    (flash?'<p class="err" role="alert" style="margin-top:.7rem">'+esc(flash)+'</p>':'')+'</div>'+
+    '<div class="sec"><h2 class="d">How it works</h2><ol class="steps"><li>Answer 25 quick questions about what you like.</li><li>Find the three or four people who show up on your screen.</li><li>Talk until you work out what connects you, then type it in.</li><li>Get a new group and go again.</li></ol></div>',
+  dock:'<div class="row"><button class="btn" data-act="begin">Start the questions</button></div>'};
+}
+function qField(q){
+  var a=S.answers[q.id];
+  if(q.kind==='text') return '<div style="margin-bottom:1.4rem"><label class="lab" for="t-'+q.id+'"><span class="qn">'+q.n+'</span> '+esc(q.ask)+'</label><p class="help">Optional. Good for conversation; not used to match you.</p><input type="text" id="t-'+q.id+'" data-q="'+q.id+'" maxlength="80" value="'+esc(a||'')+'"></div>';
+  var h='<fieldset id="f-'+q.id+'"><legend><span class="qn">'+q.n+'</span> '+esc(q.ask)+'</legend><p class="help">'+(q.kind==='multi'?'Pick up to '+q.max+'.':'Pick one.')+'</p><div class="chips">';
+  q.o.forEach(function(o){
+    var on=a&&a.indexOf(o.label)>=0;
+    h+='<label class="chip"><input type="'+(q.kind==='multi'?'checkbox':'radio')+'" name="q-'+q.id+'" data-q="'+q.id+'" value="'+esc(o.label)+'"'+(on?' checked':'')+'><span>'+esc(o.label)+'</span></label>';
+  });
+  return h+'</div></fieldset>';
+}
+function vSurvey(){
+  var pages=Math.ceil(QUESTIONS.length/PAGE), from=S.page*PAGE, qs=QUESTIONS.slice(from,from+PAGE);
+  return {lead:'Your answers, page '+(S.page+1)+' of '+pages, big:'Questions '+(from+1)+' to '+(from+qs.length), size:'lg', seg:seg(S.page+1,pages),
+  body:'<div class="sec">'+qs.map(qField).join('')+'</div>'+
+    '<div class="demo"><b>Demo shortcut</b>Short on time? Fill in every unanswered question at random.<div class="row" style="margin-top:.5rem"><button class="btn alt sm" data-act="autofill">Fill in the rest for me</button></div></div>',
+  dock:'<p class="err" id="surveyErr" role="alert" hidden></p><div class="row">'+(S.page>0?'<button class="btn alt" data-act="prev">Back</button>':'')+'<button class="btn push" data-act="next">'+(S.page===pages-1?'Save my answers':'Next')+'</button></div>'};
+}
+function vLobby(){
+  return {lead:'You are in,', big:esc(S.name)+'.', size:'lg', raw:true,
+  body:'<div class="sec"><p class="lede">'+(COUNT-1)+' other residents have answered too. When the hunt starts, your first group appears here.</p>'+
+    '<div class="demo"><b>Demo only</b>At the real event Rory starts each round for everyone at once. Here, you start it.</div>'+
+    '<button class="link" data-act="editAnswers">Change my answers</button></div>',
+  dock:'<div class="row"><button class="btn" data-act="startRound">Start round 1</button></div>'};
+}
+function vRound(){
+  var r=S.rounds.length-1, g=myGroup(r), P=curPlay(), L=LINKS[g.tag], q=QBY[L.q];
+  var others=g.ids.filter(function(id){return id!==0;});
+  P.found=P.found||{};
+  if(P.done){
+    return {lead:(P.done==='solved'?'Congratulations, you found the connection.':'Here is the connection.'), big:L.say+'.', size:'md', badge:[r+1,S.total], seg:seg(r+1,S.total),
+    body:'<div class="sec"><p class="lede">'+esc(others.map(function(id){return who(id).name;}).join(', '))+' and you.</p></div>'+
+      '<div class="sec"><h2 class="d">Keep talking until the round ends</h2><ul class="talk">'+q.talk.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>'+
+      '<div class="demo"><b>Demo only</b>At the real event a timer ends the round for everyone.</div></div>',
+    dock:'<div class="row"><button class="btn" data-act="'+(r+1<S.total?'startRound':'finish')+'">'+(r+1<S.total?'Time is up: start round '+(r+2):'Time is up: finish the hunt')+'</button></div>'};
+  }
+  var body='<div class="sec">'+hintHtml(P,g,L,q)+'<h2>Find these '+NUM[others.length]+'. Tick them off.</h2><ol class="roster">'+
+    others.map(function(id,i){ return '<li><span class="d n">'+(i+1)+'</span><span class="d name">'+esc(who(id).name)+'</span><label class="found"><input type="checkbox" data-found="'+id+'"'+(P.found[id]?' checked':'')+'><span>Found</span></label></li>'; }).join('')+'</ol></div>'+
+    '<div class="sec"><h2 class="d">Ask the group</h2><div class="demo" style="margin-top:0"><b>Demo only</b>At the real event you ask each other out loud. Here, pick a question to hear everyone\'s answer.</div>'+
+    '<label class="lab" for="askq">Ask everyone about</label><select id="askq"><option value="">Choose a question</option>'+QUESTIONS.map(function(x){ return '<option value="'+x.id+'"'+(P.ask===x.id?' selected':'')+'>'+esc(x.short)+'</option>'; }).join('')+'</select>'+
+    '<div id="askOut">'+askHtml(P,g)+'</div></div>';
+  var dock='<label class="lab" for="guess">What connects all '+NUM[g.ids.length]+' of you?</label>'+
+    '<div class="line"><input type="text" id="guess" maxlength="120" autocomplete="off" placeholder="We all..."><button class="btn" data-act="guess">Check</button></div>'+
+    '<div id="fb" aria-live="polite">'+fbHtml(P)+'</div>'+
+    '<div class="under"><span class="small">Guesses so far: '+P.tries+'</span><button class="link" data-act="hint">'+(P.hints<2?'Get a hint':'Show us the answer')+'</button></div>';
+  return {lead:'Meet your group at', big:'<span class="pre">Table</span>'+g.spot, raw:true, size:'xl', badge:[r+1,S.total], seg:seg(r+1,S.total), body:body, dock:dock};
+}
+function fbHtml(P){
+  if(P.last==='no') return '<div class="fb">'+ICON.no+'<span>Incorrect. Try again.</span></div>';
+  if(P.last==='warm') return '<div class="fb">'+ICON.warm+'<span>Close. You have the right topic. Now say what your answers have in common.</span></div>';
+  if(P.last==='empty') return '<div class="fb">'+ICON.no+'<span>Type your answer first.</span></div>';
+  return '';
+}
+function hintHtml(P,g,L,q){
+  if(!P.hints) return '';
+  var h='<div class="hintbox" id="hints" tabindex="-1"><p><b>Hint 1.</b> '+esc(q.hint)+'</p>';
+  if(P.hints>=2){
+    var bits=g.ids.map(function(id){ var p=who(id); var mine=(p.answers[q.id]||[]).filter(function(l){ var o=optOf(q,l); return o&&o.tags.indexOf(g.tag)>=0; }); return (id===0?'You':p.name)+': '+mine.join(' and '); });
+    h+='<p><b>Hint 2.</b> '+(L.exact?'You all gave the same answer. ':'These answers share something. ')+esc(bits.join('; '))+'.</p>';
+  }
+  return h+'</div>';
+}
+function askHtml(P,g){
+  if(!P.ask) return '';
+  var q=QBY[P.ask];
+  return '<ul class="ans">'+g.ids.slice().sort(function(a,b){return a-b;}).map(function(id){ var p=who(id); return '<li><b>'+(id===0?'You':esc(p.name))+'</b><span>'+esc(answerText(p,q))+'</span></li>'; }).join('')+'</ul>';
+}
+function scale(id,lo,hi){
+  var v=S.debrief[id], h='<div class="chips">';
+  for(var i=1;i<=5;i++) h+='<label class="chip"><input type="radio" name="d-'+id+'" data-d="'+id+'" value="'+i+'"'+(String(v)===String(i)?' checked':'')+'><span>'+i+(i===1?' '+lo:i===5?' '+hi:'')+'</span></label>';
+  return h+'</div>';
+}
+function vDone(){
+  var n=0, solved=S.play.filter(function(p){return p.done==='solved';}).length, list='';
+  S.rounds.forEach(function(r,i){ var g=myGroup(i), o=g.ids.filter(function(id){return id!==0;}); n+=o.length; list+='<div class="grp"><h3>'+esc(LINKS[g.tag].say)+'</h3><p>'+esc(o.map(function(id){return who(id).name;}).join(', '))+'</p></div>'; });
+  return {lead:'Congratulations, you have made connections. Join us for', big:'Cookies and drinks in the RC South Lobby.', size:'md', seg:seg(S.total,S.total),
+  body:'<div class="sec"><h2 class="d">'+n+' people you have something in common with</h2><p class="small">You worked out '+solved+' of '+S.rounds.length+' connections.</p>'+list+
+    '<div class="row noprint" style="margin-top:.8rem"><button class="btn alt sm" data-act="copy">Copy my list</button><button class="btn alt sm" data-act="print">Print</button><span id="copied" class="small" aria-live="polite"></span></div></div>'+
+    '<div class="sec"><h2 class="d">Before the cookies</h2><p class="small">Four quick questions from Rory. Your answers stay on this device.</p>'+
+    '<fieldset><legend>Do you feel you made a connection today with another student?</legend><div class="chips">'+['Yes','A little','Not yet'].map(function(x){ return '<label class="chip"><input type="radio" name="d-made" data-d="made" value="'+x+'"'+(S.debrief.made===x?' checked':'')+'><span>'+x+'</span></label>'; }).join('')+'</div></fieldset>'+
+    '<label class="lab" for="d-what">If yes, what connection do you feel was made?</label><textarea id="d-what" data-d="what" rows="3" style="margin-bottom:1.4rem">'+esc(S.debrief.what||'')+'</textarea>'+
+    '<fieldset><legend>How likely are you to say hi to this person when you see them in the future?</legend>'+scale('hi','not likely','very likely')+'</fieldset>'+
+    '<fieldset><legend>How likely are you to stop the person and engage them in conversation in the future?</legend>'+scale('stop','not likely','very likely')+'</fieldset>'+
+    '<div class="row noprint"><button class="btn alt" data-act="again">Play again with new residents</button></div></div>'};
+}
+
+/* ---------- Organizer ---------- */
+function vHost(){
+  var r=S.rounds.length?curRound():null;
+  var h='<div class="sec"><p class="lede">What Rory would see while the hunt runs. In the real build this page sits behind a password.</p>'+
+    '<div class="stats"><div class="stat"><b>'+COUNT+'</b><span>residents signed up</span></div><div class="stat"><b>'+S.rounds.length+' of '+S.total+'</b><span>rounds started</span></div><div class="stat"><b>'+(r?r.unmatched.length:0)+'</b><span>unmatched this round</span></div></div>'+
+    '<label class="lab" for="total">Rounds in this hunt</label><select id="total">'+[4,5,6,7].map(function(n){ return '<option'+(n===S.total?' selected':'')+(n<S.rounds.length?' disabled':'')+'>'+n+'</option>'; }).join('')+'</select></div>';
+  if(r){
+    h+='<div class="sec"><h2 class="d">Round '+S.rounds.length+' groups</h2><p class="small">Every group and its hidden connection, so a person can look them over before students see them. '+r.groups.filter(function(g){return !LINKS[g.tag].exact;}).length+' of '+r.groups.length+' are inferred connections.</p>';
+    r.groups.slice().sort(function(a,b){return a.spot-b.spot;}).forEach(function(g){
+      var L=LINKS[g.tag];
+      h+='<div class="grp"><h3>Table '+g.spot+' <span class="kind '+(L.exact?'':'inf')+'">'+(L.exact?'same answer':'inferred')+'</span></h3><p><b>'+esc(L.say)+'.</b></p><p>'+esc(g.ids.map(function(id){ return id===0?(S.name||'You')+' (you)':who(id).name; }).join(', '))+'</p></div>';
+    });
+    if(r.unmatched.length) h+='<div class="grp"><h3>Unmatched this round</h3><p>'+esc(r.unmatched.map(function(id){return who(id).name;}).join(', '))+'</p><p class="small">No group fit them without repeating people. A host should pair up with them for this round.</p></div>';
+    h+='</div>';
+  } else h+='<div class="sec"><h2 class="d">No round yet</h2><p>Groups appear here once the first round starts on the Play tab.</p></div>';
+  h+='<div class="sec"><h2 class="d">Topics the app may match on</h2><p class="small">Turn a topic off and it stops being used for connections in rounds that have not started. Faith-related holidays are never used, even when Favorite holiday is on.</p>';
+  QUESTIONS.filter(function(q){return q.o;}).forEach(function(q){
+    h+='<label class="toggle"><input class="tick" type="checkbox" data-topic="'+q.id+'"'+(!S.off[q.id]?' checked':'')+'><span><b>'+esc(q.short)+'</b>'+(q.sensitive?'<br><span class="small">Marked sensitive. Review before turning on.</span>':'')+'</span></label>';
+  });
+  h+='</div><div class="sec"><h2 class="d">Delete everything</h2><p>Removes the name, answers, groups, and reflection saved in this browser. It cannot be undone.</p>'+
+     (S.wipe?'<div class="row"><button class="btn" data-act="wipeYes">Yes, delete it all</button><button class="btn alt" data-act="wipeNo">Keep it</button></div>':'<div class="row"><button class="btn alt" data-act="wipe">Delete all data on this device</button></div>')+
+     '<div class="demo" style="margin-top:1rem"><b>Not in this prototype</b>Starting and ending rounds for every phone at once, marking no-shows, a live count of groups that have solved it, and a password.</div></div>';
+  return {lead:r?'Organizer view. '+S.total+' rounds planned, now on':'Organizer view', big:r?'Round '+S.rounds.length:'Before the hunt', size:'lg', body:h};
+}
+
+/* ---------- About ---------- */
+function vAbout(){
+  return {lead:'About this', big:'Prototype', size:'lg', body:
+  '<div class="sec"><h2 class="d">The idea</h2><p>Rory Ledbetter wants more residents of Residential College South to meet each other face to face in their first weeks on campus. The app sends you to find a few people, and the only way to finish the round is to talk until you work out what you share.</p><p>This version exists so Rory can feel the game and react to it before anything real is built.</p></div>'+
+  '<div class="sec"><h2 class="d">What is real here</h2><ul class="talk"><li>Rory\'s 25 questions, his round structure, and his closing reflection questions.</li><li>The matching. It sorts all '+COUNT+' people into groups of three to five each round, avoids repeating people, and prefers connections you have to reason out, such as four different brass instruments.</li><li>The answer check, the hints, and the organizer\'s review list.</li></ul></div>'+
+  '<div class="sec"><h2 class="d">What is pretend</h2><ul class="talk"><li>The other '+(COUNT-1)+' residents. Their names and answers are invented fresh on this device.</li><li>The face-to-face part. The Ask the group box stands in for talking.</li><li>Rounds starting for everyone at once. One phone cannot do that alone.</li></ul></div>'+
+  '<div class="sec"><h2 class="d">What a real version needs</h2><ul class="talk"><li>A small shared database, so every phone sees the same groups and rounds.</li><li>A review by the university\'s IT and privacy offices before real residents use it, because names and personal answers would be stored on an outside service.</li><li>Rory\'s edits to the answer choices, connections, hints, and discussion topics, which are drafts.</li><li>A decision on AI. This prototype uses none while you play: matching and answer checking run on word lists. AI could later draft new connections or judge near-miss answers.</li></ul></div>'+
+  '<div class="sec"><h2 class="d">Changes from the request</h2><ul class="talk"><li>Most questions became tap-to-choose answers so the matching is reliable. Five stay as free text and are used only for conversation.</li><li>No location tracking. Groups meet at a numbered table.</li><li>The tone aims for playful over flirtatious, since everyone in the room lives together.</li><li>Groups that get stuck can take two hints, then see the answer.</li></ul></div>'};
+}
+var FOOT='<footer><p>Idea by Rory Ledbetter, Senior Faculty Fellow and Associate Professor, Residential College South and Department of Theatre &amp; Film. Prototype built for the Grove Lab by Marc Watkins.</p>'+
+  '<p>AI disclosure: the code, the answer choices, the hints, and the discussion topics were drafted with Anthropic\'s Claude and are waiting for Rory\'s revisions. The 25 questions are Rory\'s. Every resident here is invented. This is a prototype, not an official University of Mississippi service.</p>'+
+  '<p>Colors and typefaces follow the University of Mississippi website. Headings are meant to be set in Termina, a licensed font; Archivo Expanded stands in until the university\'s font kit is added.</p></footer>';
+
+/* ---------- Render and events ---------- */
+function render(focus){
+  var main=document.getElementById('main'), v;
+  if(view==='host') v=vHost(); else if(view==='about') v=vAbout();
+  else v={welcome:vWelcome,survey:vSurvey,lobby:vLobby,round:vRound,done:vDone}[S.stage]();
+  var nav=[['play','Play'],['host','Organizer'],['about','About']].map(function(n){ return '<button type="button" data-view="'+n[0]+'"'+(view===n[0]?' aria-current="page"':'')+'>'+n[1]+'</button>'; }).join('');
+  main.innerHTML='<div class="page"><div class="block"><div class="bar"><span class="brand">Nothing you type leaves this device</span><nav class="nav" aria-label="Sections">'+nav+'</nav></div>'+(v.badge?'<div class="badge"><span>Round</span><b>'+v.badge[0]+'</b><span>of '+v.badge[1]+'</span></div>':'')+(v.seg||'')+
+    '<div class="hero"><p>'+esc(v.lead)+'</p><h1 tabindex="-1" class="'+v.size+'">'+(v.raw?v.big:esc(v.big))+'</h1></div></div>'+
+    '<div class="right"><div class="body">'+v.body+'</div>'+(v.dock?'<div class="dock">'+v.dock+'</div>':'')+FOOT+'</div></div>';
+  flash=null;
+  if(focus!==false){ var h1=main.querySelector('h1'); window.scrollTo(0,0); h1.focus({preventScroll:true}); }
+}
+function unanswered(qs){ return qs.filter(function(q){ return q.o && !(S.answers[q.id]&&S.answers[q.id].length); }); }
+function startRound(){
+  build();
+  var rd=buildRound(people,S.rounds,S.seed+S.rounds.length*7919+1,offMap());
+  S.rounds.push(rd); S.play.push({tries:0,hints:0,last:'',done:'',ask:'',found:{}}); S.stage='round'; save(); render();
+}
+var ACT={
+  begin:function(){ var n=document.getElementById('nm').value.trim(); if(!n){ flash='Write the name you want people to call you.'; render(false); document.getElementById('nm').focus(); return; } S.name=n; S.stage='survey'; S.page=0; save(); render(); },
+  prev:function(){ S.page--; save(); render(); },
+  next:function(){
+    var from=S.page*PAGE, miss=unanswered(QUESTIONS.slice(from,from+PAGE));
+    if(miss.length){ var e=document.getElementById('surveyErr'); e.hidden=false; e.textContent='Answer question'+(miss.length>1?'s ':' ')+miss.map(function(q){return q.n;}).join(', ')+' to keep going.'; var f=document.querySelector('#f-'+miss[0].id+' input'); if(f) f.focus(); return; }
+    if(S.page<Math.ceil(QUESTIONS.length/PAGE)-1){ S.page++; } else { S.stage='lobby'; }
+    save(); render();
+  },
+  autofill:function(){ var r=randomAnswers(rngFrom(Math.floor(Math.random()*1e9))); QUESTIONS.forEach(function(q){ var a=S.answers[q.id]; if(!a||!a.length) S.answers[q.id]=r[q.id]; }); S.stage='lobby'; save(); render(); },
+  editAnswers:function(){ S.stage='survey'; S.page=0; save(); render(); },
+  startRound:startRound,
+  guess:function(){
+    var P=curPlay(), g=myGroup(S.rounds.length-1), v=document.getElementById('guess').value, res=judge(v,g.tag);
+    if(res==='yes'){ P.tries++; P.done='solved'; save(); render(); return; }
+    if(res!=='empty') P.tries++;
+    P.last=res; save();
+    document.getElementById('fb').innerHTML=fbHtml(P);
+    document.querySelector('.under .small').textContent='Guesses so far: '+P.tries;
+    var inp=document.getElementById('guess'); inp.focus(); inp.select();
+  },
+  hint:function(){
+    var P=curPlay(), y=window.scrollY, v=document.getElementById('guess').value;
+    if(P.hints<2){ P.hints++; P.last=''; save(); render(false); document.getElementById('guess').value=v; var hb=document.getElementById('hints'); hb.scrollIntoView({block:'center'}); hb.focus({preventScroll:true}); }
+    else { P.done='shown'; save(); render(); }
+  },
+  finish:function(){ S.stage='done'; save(); render(); },
+  copy:function(){
+    var t='My Connection Hunt\n\n'+S.rounds.map(function(r,i){ var g=myGroup(i); return LINKS[g.tag].say+': '+g.ids.filter(function(id){return id!==0;}).map(function(id){return who(id).name;}).join(', '); }).join('\n');
+    var out=document.getElementById('copied');
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ out.textContent='Copied.'; },function(){ out.textContent='Copy did not work here. Use Print.'; });
+  },
+  print:function(){ window.print(); },
+  again:function(){ var n=S.name, a=S.answers, off=S.off; S=fresh(); S.name=n; S.answers=a; S.off=off; S.stage='lobby'; save(); build(); render(); },
+  wipe:function(){ S.wipe=true; render(false); },
+  wipeNo:function(){ S.wipe=false; render(false); },
+  wipeYes:function(){ try{ localStorage.removeItem(KEY); }catch(e){} S=fresh(); build(); view='play'; render(); }
+};
+document.addEventListener('click',function(e){
+  var v=e.target.closest('[data-view]'); if(v){ view=v.dataset.view; S.wipe=false; build(); render(); return; }
+  var b=e.target.closest('[data-act]'); if(b&&ACT[b.dataset.act]) ACT[b.dataset.act]();
+});
+document.addEventListener('keydown',function(e){ if(e.key==='Enter'){ if(e.target.id==='guess'){ e.preventDefault(); ACT.guess(); } else if(e.target.id==='nm'){ e.preventDefault(); ACT.begin(); } } });
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.id==='nm'){ S.name=t.value.trim(); save(); return; }
+  if(t.dataset.q && t.type==='text'){ S.answers[t.dataset.q]=t.value; save(); return; }
+  if(t.dataset.d && t.tagName==='TEXTAREA'){ S.debrief[t.dataset.d]=t.value; save(); }
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.dataset.found){ var P0=curPlay(); P0.found=P0.found||{}; P0.found[t.dataset.found]=t.checked; save(); return; }
+  if(t.dataset.q && (t.type==='checkbox'||t.type==='radio')){
+    var q=QBY[t.dataset.q], boxes=[].slice.call(document.querySelectorAll('input[name="q-'+q.id+'"]'));
+    if(t.type==='checkbox'&&t.checked){
+      var o=optOf(q,t.value);
+      boxes.forEach(function(b){ if(b!==t && b.checked && (o.only || optOf(q,b.value).only)) b.checked=false; });
+      if(boxes.filter(function(b){return b.checked;}).length>q.max){ t.checked=false; var er=document.getElementById('surveyErr'); er.hidden=false; er.textContent='Question '+q.n+': pick up to '+q.max+'. Take one off to add another.'; }
+    }
+    S.answers[q.id]=boxes.filter(function(b){return b.checked;}).map(function(b){return b.value;}); save(); return;
+  }
+  if(t.dataset.d){ S.debrief[t.dataset.d]=t.value; save(); return; }
+  if(t.id==='askq'){ var P=curPlay(); P.ask=t.value; save(); document.getElementById('askOut').innerHTML=askHtml(P,myGroup(S.rounds.length-1)); return; }
+  if(t.id==='total'){ S.total=Number(t.value); save(); return; }
+  if(t.dataset.topic){ S.off[t.dataset.topic]=!t.checked; save(); }
+});
+
+S=load(); build(); render(false);
+})();
+</script>
+</body>
+</html>
